@@ -553,46 +553,41 @@ input:focus-visible {
 
 /* ---------- Pricing ---------- */
 .pricing { padding: 96px 0; background: var(--cream); }
+.pricing-intro { max-width: 620px; margin: -28px auto 38px; text-align: center; color: var(--text-muted); }
 .pricing-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 28px;
-  max-width: 920px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 .price-card {
   background: var(--navy);
   color: var(--white);
   border-radius: var(--radius-lg);
-  padding: 44px 38px;
+  padding: 36px 26px;
   box-shadow: var(--shadow-soft);
-}
-.price-tag { color: var(--lime); font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
-.price-amount { font-family: var(--font-display); font-size: 3rem; font-weight: 800; }
-.price-amount span { font-size: 1.1rem; font-weight: 600; color: rgba(255,255,255,0.7); }
-.price-list { list-style: none; margin-top: 26px; display: flex; flex-direction: column; gap: 12px; }
-.price-list li { display: flex; align-items: center; gap: 10px; font-size: 0.98rem; color: rgba(255,255,255,0.9); }
-.price-list svg { color: var(--lime); flex-shrink: 0; }
-.price-cta { margin-top: 30px; width: 100%; }
-
-.plan-card {
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 44px 38px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
-.plan-card .feature-icon { background: var(--soft-green); }
-.plan-card h3 { font-size: 1.5rem; margin-bottom: 4px; }
-.plan-card .plan-sub { font-size: 1.05rem; color: var(--leaf-green-dark); font-weight: 700; margin-bottom: 14px; }
-.plan-card p { color: var(--text-muted); }
+.price-tag { color: var(--lime); font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+.price-amount { font-family: var(--font-display); font-size: 2.35rem; font-weight: 800; white-space: nowrap; }
+.price-amount span { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.7); }
+.price-alternative { min-height: 24px; margin-top: 4px; color: rgba(255,255,255,0.78); font-weight: 600; }
+.price-list { list-style: none; margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.price-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 0.93rem; color: rgba(255,255,255,0.9); }
+.price-list svg { color: var(--lime); flex-shrink: 0; margin-top: 2px; }
+.price-cta { margin-top: auto; padding-top: 26px; width: 100%; }
+
+@media (max-width: 900px) {
+  .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; }
+  .price-card:last-child { grid-column: 1 / -1; }
+}
 
 @media (max-width: 760px) {
   .pricing-grid { grid-template-columns: 1fr; }
+  .price-card:last-child { grid-column: auto; }
 }
-
 /* ---------- FAQ ---------- */
 .faq { padding: 88px 0 48px; background: var(--soft-green); }
 .faq-list { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
