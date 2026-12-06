@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-IE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.auth0.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.auth0.com https://*.verisli.com; frame-src https://*.auth0.com; base-uri 'self'; form-action 'self' https://*.auth0.com; object-src 'none'; upgrade-insecure-requests">
+  <title>Advisor Portal | VeriSlí</title>
+  <link rel="icon" href="../images/favicon-64.png" sizes="64x64" type="image/png">
+  <link rel="stylesheet" href="advisor.css">
+  <script src="config.js"></script>
+  <script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js" defer></script>
+  <script src="advisor.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="../" aria-label="VeriSlí home"><img src="../images/verisli-logo.png" alt="" width="44" height="44"><span><b>Veri<span>Slí</span></b><small>TRUST, LOGGED.</small></span></a>
+    <span class="grow"></span>
+    <span class="identity" id="identity" hidden></span>
+    <button class="button quiet" id="logout" type="button" hidden>Sign out</button>
+  </header>
+  <main id="main" tabindex="-1">
+    <div id="notice" class="notice" role="status" aria-live="polite">Connecting to the VeriSlí Advisor Portal…</div>
+    <section id="signedOut" class="welcome" hidden>
+      <div class="eyebrow">VeriSlí · Advisor access</div>
+      <h1>Farm records shared with you.</h1>
+      <p>Sign in with the email address the farm owner invited as a Viewer. Access is read-only and can be removed by the farm owner at any time.</p>
+      <div class="welcome-actions"><button class="button primary" id="login" type="button">Sign in</button><button class="button" id="signup" type="button">Create account</button><button class="button" id="welcomeAddFarm" type="button">I have an invitation</button></div>
+      <p class="fine">Your VeriSlí account is shared with the mobile app. Email verification is required before an invitation can be accepted.</p>
+    </section>
+    <section id="portal" hidden>
+      <div class="layout">
+        <nav class="side" aria-label="Advisor portal">
+          <button class="nav-item selected" type="button" data-page="farms">My Farms</button>
+          <button class="nav-item" type="button" data-page="history" id="historyNav" disabled>Farm History</button>
+          <button class="nav-item" type="button" data-page="reports" id="reportsNav" disabled>Shared Reports</button>
+          <p class="side-note">Viewer access · Read only</p>
+        </nav>
+        <div class="content">
+          <div class="toolbar">
+            <label class="farm-select">Selected farm <select id="farmSelect" aria-label="Selected farm"></select></label>
+            <button class="button primary" type="button" id="addFarm">+ Add farm</button>
+          </div>
+          <div id="page"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="inviteDialog" aria-labelledby="inviteTitle">
+    <form method="dialog" class="dialog-head"><h2 id="inviteTitle">Add a farm</h2><button class="close" aria-label="Close" value="close">×</button></form>
+    <div class="dialog-body">
+      <p>Enter the code or paste the VeriSlí invitation link the farmer shared with you.</p>
+      <form id="inviteForm"><label for="inviteCode">Invitation code or URL</label><input id="inviteCode" autocomplete="off" spellcheck="false" maxlength="500" placeholder="Paste invitation code or link"><button class="button primary" type="submit">Check invitation</button></form>
+      <div id="inviteResult" role="status" aria-live="polite"></div>
+    </div>
+  </dialog>
+  <dialog id="recordDialog" aria-labelledby="recordTitle">
+    <div class="dialog-head"><h2 id="recordTitle">Record details</h2><button class="close" type="button" data-close-record aria-label="Close">×</button></div>
+    <div class="dialog-body" id="recordBody"></div>
+  </dialog>
+</body>
+</html>

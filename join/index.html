@@ -6,6 +6,7 @@
   <title>Join a Farm on VeriSlí</title>
   <meta name="description" content="Accept your VeriSlí farm invitation as Admin or Viewer.">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
   <link rel="icon" href="../images/favicon-64.png" sizes="64x64" type="image/png">
   <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
   <style>
@@ -125,6 +126,7 @@
       transition: opacity 0.15s ease;
     }
     .btn:hover { opacity: 0.92; }
+    .btn[hidden] { display: none; }
     .btn-primary {
       background: var(--deep-green);
       color: #ffffff;
@@ -215,6 +217,7 @@
         </button>
       </div>
 
+      <a class="btn btn-primary" id="advisorBtn" href="../advisor/" hidden>Continue in Advisor Portal</a>
       <a class="btn btn-primary" id="openAppBtn" href="verisli://join">
         Open in VeriSlí App
       </a>
@@ -243,6 +246,7 @@
     </div>
   </main>
 
+  <script src="../advisor/config.js"></script>
   <script>
     (function () {
       function formatInviteCode(raw) {
@@ -261,11 +265,22 @@
       var stepCodeText = document.getElementById("stepCodeText");
       var copyBtn = document.getElementById("copyCodeBtn");
       var openAppBtn = document.getElementById("openAppBtn");
+      var advisorBtn = document.getElementById("advisorBtn");
 
       if (formatted) {
         codeDisplay.textContent = formatted;
         stepCodeText.textContent = formatted;
         openAppBtn.href = "verisli://join?code=" + encodeURIComponent(formatted);
+        advisorBtn.href = "../advisor/?code=" + encodeURIComponent(formatted);
+        var apiBaseUrl = (window.VERISLI_ADVISOR_CONFIG || {}).apiBaseUrl || "";
+        if (apiBaseUrl) {
+          fetch(apiBaseUrl.replace(/\/$/, "") + "/farms/invitations/lookup?code=" + encodeURIComponent(formatted), {headers:{Accept:"application/json"}, cache:"no-store"})
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (body) {
+              if (body && body.invitation && body.invitation.role === "viewer") advisorBtn.hidden = false;
+            })
+            .catch(function () { /* Keep the existing app invitation path available if lookup is offline. */ });
+        }
       } else {
         codeDisplay.textContent = "Check your invitation email";
         copyBtn.style.display = "none";
