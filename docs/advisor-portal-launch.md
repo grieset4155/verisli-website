@@ -4,7 +4,7 @@
 
 The static portal is a real Auth0 SPA client and API client, but it is **not launchable against the current Core API yet**. The current website has no production Auth0 client ID or API origin in its repository. The current Core server supports public invitation lookup, authenticated invitation acceptance, `/farms/me`, and ordinary per-active-farm `/events` reads. It does not currently provide an advisor farm directory, multi-farm-scoped history/evidence, or reports deliberately shared with a farm. Core's token verifier validates issuer, audience, signature and expiry; the invitation email match is enforced during acceptance, but the current request path does not establish an `email_verified` condition. Do not release the portal as a live advisor product until the required Core work and configuration below are deployed.
 
-The portal intentionally has no demo data or fallback. Missing routes show an error/empty state; records, farms, evidence, and shared reports are never fabricated.
+The portal intentionally has no demo data or fallback. Missing routes show an error/empty state; records, farms, evidence, and shared reports are never fabricated. Before consuming an invitation, it also probes the authenticated `/advisor/farms` route. A missing Advisor API therefore cannot silently accept a Viewer invitation into an unusable portal.
 
 ## Public browser configuration
 

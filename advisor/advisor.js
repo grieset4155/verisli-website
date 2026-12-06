@@ -32,6 +32,7 @@
     if (response.status === 401) { await signOut(false); throw new Error(errorLabels.unauthorized); }
     if (response.status === 403) throw new Error(errorLabels.forbidden);
     const body = await response.json().catch(() => ({}));
+    if (response.status === 404 && path === "/advisor/farms") throw new Error("Advisor access is not available yet. The Core API must enable the Advisor Portal before this invitation can be accepted.");
     if (!response.ok) { const code = body && body.error; throw new Error(errorLabels[code] || body.message || `The service returned ${response.status}.`); }
     return body;
   }
@@ -149,7 +150,9 @@
   }
   async function acceptPending(code) {
     const result=$("inviteResult"); result.replaceChildren(node("p","Checking your invitation…","muted")); $("inviteDialog").showModal();
-    try{const found=await lookupInvite(code);const inv=found.invitation;if(!inv||inv.role!=="viewer"){clearPending();throw new Error("This is not a Viewer invitation. Admin invitations must be accepted in the VeriSlí app.");}const msg=node("div",null,"message");msg.append(node("strong",`${inv.roleLabel || "Viewer"} invitation`),node("p",`Farm reference: ${inv.farmId}`),node("p",`Invited email: ${inv.invitedEmail || "Check the invitation email"}`));result.replaceChildren(msg,node("p","Accepting this invitation…","muted"));
+    try{const found=await lookupInvite(code);const inv=found.invitation;if(!inv||inv.role!=="viewer"){clearPending();throw new Error("This is not a Viewer invitation. Admin invitations must be accepted in the VeriSlí app.");}const msg=node("div",null,"message");msg.append(node("strong",`${inv.roleLabel || "Viewer"} invitation`),node("p",`Farm reference: ${inv.farmName||inv.farmId}`),node("p",`Invited email: ${inv.invitedEmail || "Check the invitation email"}`));result.replaceChildren(msg,node("p","Checking Advisor Portal access…","muted"));
+      await api("/advisor/farms");
+      result.replaceChildren(msg,node("p","Accepting this invitation…","muted"));
       const response=await api("/farms/invitations/accept",{method:"POST",body:JSON.stringify({token:code})});clearPending();result.replaceChildren(node("div","Farm invitation accepted. Loading your shared farms…","message"));if(response.farmId)state.farmId=response.farmId;
     }catch(e){result.replaceChildren(node("div",e.message,"message error"));if(/expired|no longer active|not found/i.test(e.message))clearPending();}
   }
