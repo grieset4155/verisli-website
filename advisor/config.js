@@ -3,5 +3,5 @@ window.VERISLI_ADVISOR_CONFIG = Object.freeze({
   auth0Domain: "",
   auth0ClientId: "",
   apiAudience: "",
-  apiBaseUrl: ""
+  apiBaseUrl: "https://fyvncg4e3x.eu-west-1.awsapprunner.com"
 });

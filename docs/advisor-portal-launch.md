@@ -2,7 +2,7 @@
 
 ## Release state
 
-The static portal is a real Auth0 SPA client and API client, but it is **not launchable against the current Core API yet**. The current website has no production Auth0 client ID or API origin in its repository. The current Core server supports public invitation lookup, authenticated invitation acceptance, `/farms/me`, and ordinary per-active-farm `/events` reads. It does not currently provide an advisor farm directory, multi-farm-scoped history/evidence, or reports deliberately shared with a farm. Core's token verifier validates issuer, audience, signature and expiry; the invitation email match is enforced during acceptance, but the current request path does not establish an `email_verified` condition. Do not release the portal as a live advisor product until the required Core work and configuration below are deployed.
+The static portal is a real Auth0 SPA client and API client, but it is **not launchable against the current Core API yet**. The production Core API origin is now set to `https://fyvncg4e3x.eu-west-1.awsapprunner.com`, as listed in the current mobile production release checklist. The Auth0 production tenant decision remains unresolved in the project docs; the known `verisli-dev.eu.auth0.com` tenant is explicitly identified as the dev tenant. Keep the Auth0 domain, SPA client ID, and API audience blank until the production Core/EAS tenant and a new browser SPA client are confirmed. The current Core server supports public invitation lookup, authenticated invitation acceptance, `/farms/me`, and ordinary per-active-farm `/events` reads. It does not currently provide an advisor farm directory, multi-farm-scoped history/evidence, or reports deliberately shared with a farm. Core's token verifier validates issuer, audience, signature and expiry; the invitation email match is enforced during acceptance, but the current request path does not establish an `email_verified` condition. Do not release the portal as a live advisor product until the required Core work and configuration below are deployed.
 
 The portal intentionally has no demo data or fallback. Missing routes show an error/empty state; records, farms, evidence, and shared reports are never fabricated. Before consuming an invitation, it also probes the authenticated `/advisor/farms` route. A missing Advisor API therefore cannot silently accept a Viewer invitation into an unusable portal.
 
@@ -15,15 +15,15 @@ window.VERISLI_ADVISOR_CONFIG = Object.freeze({
   auth0Domain: "<the exact AUTH0_DOMAIN used by VeriSlí Core, without https://>",
   auth0ClientId: "<public Auth0 Single Page Application client ID>",
   apiAudience: "<the exact AUTH0_AUDIENCE/API Identifier used by VeriSlí Core>",
-  apiBaseUrl: "<the production origin from the mobile EXPO_PUBLIC_API_URL, without a trailing slash>"
+  apiBaseUrl: "https://fyvncg4e3x.eu-west-1.awsapprunner.com"
 });
 ```
 
-Keep distinct deployment configuration outside the repository if desired. The currently checked-in empty values are a safe fail-closed default. The CSP in `advisor/index.html` must be amended to list the exact Auth0 host and API host in `connect-src` and `frame-src` (Auth0 only); remove unused broad host patterns after confirming Auth0's Universal Login flow. Do not enable `unsafe-inline`, `unsafe-eval`, or wildcard `https:` sources.
+The API origin is public and committed. Keep tenant-specific Auth0 values out until confirmed; the Auth0 SPA client ID is public once created, while client secrets must never be created or committed. The CSP already limits API connections to the production Core origin and limits Auth0 traffic to Auth0 hosts. Once the production tenant is confirmed, narrow the current Auth0 wildcard entries in `connect-src`, `frame-src`, and `form-action` to that exact host. Do not enable `unsafe-inline`, `unsafe-eval`, or wildcard `https:` sources.
 
 ## Auth0 dashboard settings
 
-Use the same Auth0 tenant and user database/connection configured by Core (`AUTH0_DOMAIN`, `AUTH0_CONNECTION`, default `Username-Password-Authentication`) and the same API Identifier (`AUTH0_AUDIENCE`). Create a separate **Single Page Application** client if the mobile native client is not suitable. Enable Authorization Code with PKCE; do not create a client secret. Ensure the existing user database connection is enabled for this SPA client. Core must use a verified Auth0 email as the authoritative identity for invitation acceptance.
+Use the same Auth0 tenant and user database/connection configured by production Core (`AUTH0_DOMAIN`, `AUTH0_CONNECTION`, default `Username-Password-Authentication`) and the same API Identifier (`AUTH0_AUDIENCE`). A mobile setup note asks whether production will reuse `verisli-dev.eu.auth0.com` or use a separate tenant, so verify the deployed Core/EAS values before filling the web config. Create a separate **Single Page Application** client in that tenant; the native mobile client is not a browser callback client. Enable Authorization Code with PKCE; do not create a client secret. Ensure the existing user database connection is enabled for this SPA client. Core must use a verified Auth0 email as the authoritative identity for invitation acceptance.
 
 The website repository declares `https://www.verisli.com/` canonical, its `CNAME` is `verisli.com`, and mobile invite links use `https://verisli.com/join`. Allow both production hostnames until the apex/www redirect behavior is confirmed:
 
