@@ -2,13 +2,13 @@
 
 ## Release state
 
-The static portal is a real Auth0 SPA client and API client, but it is **not launchable against the current Core API yet**. The production Core API origin is now set to `https://fyvncg4e3x.eu-west-1.awsapprunner.com`, as listed in the current mobile production release checklist. The Auth0 production tenant decision remains unresolved in the project docs; the known `verisli-dev.eu.auth0.com` tenant is explicitly identified as the dev tenant. Keep the Auth0 domain, SPA client ID, and API audience blank until the production Core/EAS tenant and a new browser SPA client are confirmed. The current Core server supports public invitation lookup, authenticated invitation acceptance, `/farms/me`, and ordinary per-active-farm `/events` reads. It does not currently provide an advisor farm directory, multi-farm-scoped history/evidence, or reports deliberately shared with a farm. Core's token verifier validates issuer, audience, signature and expiry; the invitation email match is enforced during acceptance, but the current request path does not establish an `email_verified` condition. Do not release the portal as a live advisor product until the required Core work and configuration below are deployed.
+The portal implementation and its Core API contract are in the three open pull requests: website #5, Core #160, and mobile #326. They are ready for review, but the feature is not live until the PRs are merged and the required migration, Auth0 SPA configuration, public website settings, and deployment steps are completed.
 
-The portal intentionally has no demo data or fallback. Missing routes show an error/empty state; records, farms, evidence, and shared reports are never fabricated. Before consuming an invitation, it also probes the authenticated `/advisor/farms` route. A missing Advisor API therefore cannot silently accept a Viewer invitation into an unusable portal.
+The site has no demo or fallback data. It uses Auth0 Universal Login through the official SPA SDK with Authorization Code + PKCE and in-memory token cache. It requests a Core API token and sends it as a Bearer token. Core enforces verified email, invitation email matching, current farm membership, resource ownership, and report publication state.
 
 ## Public browser configuration
 
-Set `advisor/config.js` in the website deployment to the following values. The SPA client ID, Auth0 domain, API audience, and API origin are public identifiers. Never add an Auth0 client secret, Core secret, database credential, AWS key, or storage credential to this file or any GitHub Pages commit.
+Set `advisor/config.js` to the exact production Core Auth0 values. These identifiers are public; never add an Auth0 client secret, Management API secret, database credential, AWS key, or S3 credential to GitHub Pages.
 
 ```js
 window.VERISLI_ADVISOR_CONFIG = Object.freeze({
@@ -19,15 +19,13 @@ window.VERISLI_ADVISOR_CONFIG = Object.freeze({
 });
 ```
 
-The API origin is public and committed. Keep tenant-specific Auth0 values out until confirmed; the Auth0 SPA client ID is public once created, while client secrets must never be created or committed. The CSP already limits API connections to the production Core origin and limits Auth0 traffic to Auth0 hosts. Once the production tenant is confirmed, narrow the current Auth0 wildcard entries in `connect-src`, `frame-src`, and `form-action` to that exact host. Do not enable `unsafe-inline`, `unsafe-eval`, or wildcard `https:` sources.
+The Auth0 domain, SPA client ID, and API audience remain blank until the same production tenant/connection and API audience used by Core are confirmed and the browser SPA client is created. Once available, filling these public values belongs in the existing website PR or a small follow-up website PR. Do not put secrets in browser configuration.
 
 ## Auth0 dashboard settings
 
-Use the same Auth0 tenant and user database/connection configured by production Core (`AUTH0_DOMAIN`, `AUTH0_CONNECTION`, default `Username-Password-Authentication`) and the same API Identifier (`AUTH0_AUDIENCE`). A mobile setup note asks whether production will reuse `verisli-dev.eu.auth0.com` or use a separate tenant, so verify the deployed Core/EAS values before filling the web config. Create a separate **Single Page Application** client in that tenant; the native mobile client is not a browser callback client. Enable Authorization Code with PKCE; do not create a client secret. Ensure the existing user database connection is enabled for this SPA client. Core must use a verified Auth0 email as the authoritative identity for invitation acceptance.
+Create a public Single Page Application in the same Auth0 tenant and enable the same user database/connection used by Core. Request the same API audience used by Core. No browser client secret is needed.
 
-The website repository declares `https://www.verisli.com/` canonical, its `CNAME` is `verisli.com`, and mobile invite links use `https://verisli.com/join`. Allow both production hostnames until the apex/www redirect behavior is confirmed:
-
-**Allowed Callback URLs**
+Allowed Callback URLs:
 
 ```text
 https://www.verisli.com/advisor/
@@ -35,7 +33,7 @@ https://verisli.com/advisor/
 http://localhost:8000/advisor/
 ```
 
-**Allowed Logout URLs**
+Allowed Logout URLs:
 
 ```text
 https://www.verisli.com/advisor/
@@ -43,7 +41,7 @@ https://verisli.com/advisor/
 http://localhost:8000/advisor/
 ```
 
-**Allowed Web Origins**
+Allowed Web Origins:
 
 ```text
 https://www.verisli.com
@@ -51,46 +49,55 @@ https://verisli.com
 http://localhost:8000
 ```
 
-**Core API CORS allowed origins** (origins only, no path):
+The repository lists `www.verisli.com` as canonical and has `verisli.com` in CNAME; retain both origins for the existing join path. Confirm the deployed redirect behavior for the `www` and apex hosts.
+
+## Core CORS and deployment
+
+Production App Runner should use:
 
 ```text
-https://www.verisli.com
-https://verisli.com
-http://localhost:8000
+CORS_ALLOWED_ORIGINS=https://www.verisli.com,https://verisli.com
+APP_ENV=production
 ```
 
-The GitHub Pages domain currently listed in `CNAME` is the apex host. Verify that `https://www.verisli.com/advisor/` resolves/redirects to the configured canonical callback before enabling production sign-in. When using another local port, add that exact origin and callback explicitly.
+Core only adds the local development origins `http://localhost:8000` and `http://127.0.0.1:8000` when APP_ENV/NODE_ENV is explicitly development or test. Do not use wildcard origins.
 
-## Current Core/mobile contract observed
+Before testing the portal:
+1. Merge and deploy Core #160 before deploying website/mobile changes that use the new contract.
+2. Apply `src/db/migrations/013_advisor_portal.sql`.
+3. Build Core with `npm run build` and deploy the generated production bundle.
+4. Run `npm run advisor:backfill-farm-names` once with secured Core environment and Auth0 Management API `read:users` permission. Existing names absent from Auth0 metadata remain null until an owner/admin saves a name in mobile.
+5. Confirm private S3 read/write/delete access for the existing Core bucket; Advisor downloads stream through Core after membership checks.
+6. Configure Auth0 SPA URLs and the website public values above.
 
-The checked-in mobile client reads its API origin from `EXPO_PUBLIC_API_URL`. Core currently implements:
+## Implemented API contract
 
-* `GET /farms/invitations/lookup?code=<formatted-code>[&email=<email>]` (public): returns `{ invitation: { id, farmId, role, roleLabel, invitedEmail, expiresAt }, emailMatches? }`. `invitedEmail` is masked. `emailMatches` is informational only. Errors include `invitation_not_found` (404), `invitation_no_longer_valid` (409), `invitation_expired` (410), and `too_many_attempts` (429).
-* `POST /farms/invitations/accept` with `Authorization: Bearer <Core API token>` and `{ "token": "XXXX-XXXX-XXXX" }`: Core compares the accepting identity's email with the invited email and returns the joined farm/member or an error such as `invitation_email_mismatch` (403). This endpoint does not currently restrict acceptance to Viewer role.
-* `GET /farms/me`: a membership summary for the user's active farm, not a complete multi-farm directory.
-* `GET /events?status=&activityType=` and `GET /events/:eventId`: authorized for the token's active farm; the latter currently includes attached evidence and presigned URLs. These endpoints are not sufficient for the portal because the user can belong to multiple farms and URLs must be revoked with membership access.
+All routes below use the production Core API origin. JSON errors use `{ error, message }`; rate-limited invitation responses include `Retry-After`.
 
-Invitation codes use the mobile rules: strip spaces, supported hyphens and zero-width marks; uppercase; format 12 Crockford Base32 characters as `XXXX-XXXX-XXXX`. Core also accepts existing opaque legacy tokens. URL input must extract `code` from a VeriSlí join URL before normalization.
+| Method and path | Contract |
+| --- | --- |
+| `GET /advisor/farms` | Verified-email bearer token. Returns `{ farms: [{ farmId, name: string|null, role, status: "active" }] }` for all active memberships belonging to the authenticated subject. |
+| `POST /advisor/invitations/accept` | Verified-email bearer token; JSON `{ token }`. Accepts Viewer invitations only and returns `{ member, invitation, farmId }`. It never changes Auth0 `app_metadata.farmId`. |
+| `GET /advisor/farms/:farmId/history` | Farm-scoped newest-first records. Supports `cursor`, `limit` (1–100, default 50), `from`, `to`, `type`, `category`, `animalId`, `animal`, `fieldId`, `location`, `q`, and `search`. Returns `{ records, nextCursor }`. |
+| `GET /advisor/farms/:farmId/records/:recordId` | Returns real event/Jot data, linked structured record/Jot when present, animal IDs, timestamps, available location, and evidence metadata with farm-scoped download paths. |
+| `GET /advisor/farms/:farmId/records/:recordId/evidence/:evidenceId/download` | Streams private evidence only after checking current membership and that evidence belongs to the requested record and farm. |
+| `GET /advisor/farms/:farmId/reports` | Returns only reports explicitly shared with that farm and not revoked. |
+| `GET /advisor/farms/:farmId/reports/:reportId/download` | Streams a private shared PDF after current membership and farm/report checks. |
+| `POST /farms/reports` | Owner/Admin only. Multipart PDF upload with `title`, `periodLabel`, `createdAt`, optional `reportId`, and `file` (max 25 MiB). Called only after the farmer explicitly selects “Share with Advisor Portal.” |
+| `GET /farms/reports` | Owner/Admin management list for the active farm’s explicitly shared reports. |
+| `DELETE /farms/reports/:reportId` | Owner/Admin only; unpublishes the shared report for future portal reads/downloads. |
+| `PATCH /farms/me` | Owner/Admin only; `{ name }` updates canonical farm name for advisor directory display. |
 
-## Core work required before launch
+Every farm-scoped advisor request verifies the caller’s active membership for that exact farm. Revoked access is denied on subsequent requests/downloads. The website never uses client-supplied farm IDs as authorization proof. Reports generated and stored only on mobile remain private until the farmer explicitly publishes them.
 
-Implement these routes (or an equivalent versioned namespace) in Core. These are the precise contract the checked-in portal client expects:
+## Invitation and mobile continuity
 
-* `GET /advisor/farms` — bearer token required; require the verified Auth0 email claim; return `{ farms: [{ farmId, name, role: "viewer" }] }` for all and only active Viewer memberships for that Auth0 subject. Return no invented farm attributes. Recheck active membership on every request. Define stable pagination if the service can return more than a practical response size; the client accepts the whole array today, so return all authorized farms or update the client and contract together.
-* `GET /advisor/farms/:farmId/history?search=&from=&to=&type=&animal=&location=&cursor=&limit=50` — verify that this subject is still an active Viewer of this farm; return `{ records: [{ recordId, type, category?, title?, summary?, notes?, occurredAt?, createdAt?, fieldName?, animalName? }], nextCursor: string|null }`, newest first. Filters must be applied by Core against real event/animal/field data. No write methods should be exposed in the Advisor API.
-* `GET /advisor/farms/:farmId/records/:recordId` — same farm/Viewer check; return `{ record: { recordId, type, category?, title?, summary?, notes?, occurredAt?, createdAt?, fieldName?, animalName?, location?: { latitude, longitude }|null, structuredRecord?: object }, evidence: [{ evidenceId, fileName?, kind?, contentType?, sizeBytes?, capturedAt?, location?, downloadPath }] }`. Include only real linked records and evidence metadata. Return a same-origin Core download path, never a storage key, bucket name, credential, or public object URL.
-* `GET /advisor/farms/:farmId/evidence/:evidenceId/download` — stream or redirect to a short-lived private download only after checking the current Viewer membership, farm ownership of the evidence and record, and evidence publication/access state. Revoke on each request; do not rely on a long-lived cached presigned URL.
-* `GET /advisor/farms/:farmId/reports` — same authorization; return only reports explicitly published/shared for that farm, `{ reports: [{ reportId, title?, periodLabel?, sharedAt?, fileName?, downloadPath }] }`. Mobile-local generated PDFs must never appear unless the farmer deliberately shared them.
-* `GET /advisor/farms/:farmId/reports/:reportId/download` — same request-time farm membership and shared-report checks; stream/redirect securely.
+Existing `GET /farms/invitations/lookup?code=...` remains compatible. Lookup is informational and returns the role and canonical farm name where available; its email match result does not authorize access. Only the authenticated verified-email acceptance endpoint creates membership. Invalid, expired, cancelled/used, email-mismatch, rate-limit, and network/auth failures are handled in the portal.
 
-Core must reject non-Viewer invitations from the Advisor acceptance path (the portal checks lookup role for good UX, but that is not authorization), reject unverified email before invitation acceptance, enforce email matching from verified token claims, and return clear 401/403/404/410/429 errors. All Advisor routes are read-only and must reject writes. Removing a Viewer in mobile Farm Sharing must cause directory, history, detail, evidence, and report requests/downloads to fail immediately. Add CORS preflight and expose only required headers; allow `Authorization` and `Content-Type`, and allow `GET, POST, OPTIONS` (POST only for existing invitation acceptance).
+The existing `/join?code=` mobile invitation page and `verisli://join?code=...` app deep link remain intact. The page offers **Continue in Advisor Portal** only for Viewer invitations; Admin invitations retain the app path.
 
-## Invite page and mobile continuity
+## Invitation policy and launch test
 
-The existing `/join?code=` page still displays the invite code and preserves its `verisli://join?code=...` button. It now performs the existing public invitation lookup and shows **Continue in Advisor Portal** only when Core returns `invitation.role === "viewer"`. If lookup is unavailable, the established app invitation path remains visible. Admin invitations remain app-only.
+The existing five-member maximum, pending-invitation cap, seven-day expiry, one-use/hash behavior, and trial collaboration locks are unchanged. Viewer invitations consume an existing farm seat. An invitation may be blocked when a farm is at its seat/pending-invite cap or while the inviting Owner or accepting account is covered by the existing free-trial collaboration lock. Do not bypass this policy in the portal; decide whether affected pilot farms need a separate product-policy change.
 
-## Portal behavior and security
-
-The official Auth0 SPA SDK uses Authorization Code + PKCE and its in-memory cache; no access token is written to localStorage. The pending invitation is held in tab-scoped `sessionStorage`, removed from the address bar with `history.replaceState`, and cleared after acceptance or terminal invite errors. `Referrer-Policy: no-referrer`, `noindex`, a restrictive CSP, DOM `textContent` rendering, authenticated API calls, and blob downloads are enabled. Core remains the authorization boundary; client-side role checks only guide the interface.
-
-After Core routes and public config are deployed, verify sign-in/signup/logout, verified-email rejection, invitation states, multiple farms, filters/pagination, changing farms, session expiry, revoked access, and authenticated evidence/shared-report downloads against real accounts before launch.
+After migration and configuration, verify login/signup/logout, verified-email rejection, invite success and error cases, multi-farm switching, history filters/pagination, session expiry, revoked membership, farm-name display, report publishing/unpublishing, and authenticated evidence/report downloads using test accounts. The current PR work has not been live-tested against configured Auth0, App Runner, database, or S3 environments.
